@@ -7,8 +7,8 @@ This repository holds the code that runs when you sign in to the Fallen Studio p
 ## What happens
 
 1. The platform makes a one-time code valid for 10 minutes and opens the studio bot with it (`platform/api/code.ts`, `platform/lib/telegram-bot.ts`).
-2. You press Start. The bot shows your Telegram ID and username and asks whether to share them. Nothing is sent to the platform until you press "Share and sign in" (`bot/PortalAuth.ts`, `registerPortalAuth`).
-3. After you press it, the bot sends the platform one request with the code, your Telegram ID and your username, or your profile name if you have no username (`confirmPortalCode`). Invites that require the studio chat first ask the platform whether the check is needed (`platform/api/policy.ts`), and the bot checks membership with the Telegram Bot API.
+2. Nothing is sent to the platform until you press Start (`bot/PortalAuth.ts`, `registerPortalAuth`).
+3. After you press it, the bot sends the platform one request with the code, your Telegram ID and your username, or your profile name if you have no username (`confirmPortalCode`), and replies with exactly what it passed. Invites that require the studio chat first ask the platform whether the check is needed (`platform/api/policy.ts`), and the bot checks membership with the Telegram Bot API.
 4. The browser that asked for the code sees the confirmation and signs you in (`platform/api/poll.ts`). It shows what the bot passed.
 
 The whole request from the bot to the platform:
@@ -30,7 +30,7 @@ Your phone number, your password or two-step password, login codes Telegram send
 
 | File | Side | Role |
 | --- | --- | --- |
-| `bot/PortalAuth.ts` | Bot | `/start` handler, consent buttons, the request to the platform |
+| `bot/PortalAuth.ts` | Bot | `/start` handler, the request to the platform, the reply listing what was passed |
 | `platform/api/code.ts` | Platform | Issues the one-time code |
 | `platform/api/policy.ts` | Platform | Says whether an invite needs studio chat membership |
 | `platform/api/confirm.ts` | Platform | Takes the bot's request |

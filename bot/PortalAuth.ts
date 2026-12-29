@@ -6,11 +6,7 @@ import {escapeHtml} from './Bot';
 
 export const DEEP_LINK_PREFIX = 'auth_';
 
-export const CONSENT_PREFIX = 'pa:';
-export const CONSENT_DECLINE = 'pa-no';
-
-// Telegram caps callback_data at 64 bytes, so the code must fit after CONSENT_PREFIX.
-const CODE_PATTERN = /^[A-Za-z0-9_-]{6,61}$/u;
+const CODE_PATTERN = /^[A-Za-z0-9_-]{6,64}$/u;
 
 export type PortalAuthOutcome = 'confirmed' | 'expired' | 'unavailable' | 'invalid' | 'not_member' | AccountRefusal;
 
@@ -169,63 +165,16 @@ export function registerPortalAuth(bot: TelegramBot, localization: Localization)
             return;
         }
 
-        await bot.sendMessage(msg.chat.id, localization.text('messages.authConsent', {
-            id: String(msg.from.id),
-            username: escapeHtml(sharedLabel(msg.from)),
-        }), {
-            parse_mode: 'HTML',
-            reply_markup: {
-                inline_keyboard: [[
-                    {text: localization.text('messages.authConsentShare'), callback_data: `${CONSENT_PREFIX}${code}`},
-                    {text: localization.text('messages.authConsentCancel'), callback_data: CONSENT_DECLINE},
-                ]],
-            },
-        });
-    };
-
-    const handleConsent = async (query: TelegramBot.CallbackQuery): Promise<void> => {
-        const data = query.data;
-        if (!data || (data !== CONSENT_DECLINE && !data.startsWith(CONSENT_PREFIX))) return;
-
-        await bot.answerCallbackQuery(query.id);
-
-        const message = query.message;
-        if (!message || message.chat.type !== 'private' || message.chat.id !== query.from.id) return;
-
-        const target = {chat_id: message.chat.id, message_id: message.message_id};
-        const edit = (text: string) => bot.editMessageText(text, {
-            ...target,
-            parse_mode: 'HTML',
-            reply_markup: {inline_keyboard: []},
-        });
-
-        if (data === CONSENT_DECLINE) {
-            await edit(localization.text('messages.authCancelled'));
-            return;
-        }
-
-        const code = extractCode(data.slice(CONSENT_PREFIX.length));
-        if (!code) return;
-
-        // Drop the keyboard first so a second press cannot reach the portal while this one is in flight.
-        await bot.editMessageReplyMarkup({inline_keyboard: []}, target);
-
-        const {key, confirmed} = await signIn(bot, code, query.from);
+        const {key, confirmed} = await signIn(bot, code, msg.from);
         let text = localization.text(key);
         if (confirmed) {
             text += '\n\n' + localization.text('messages.authShared', {
-                id: String(query.from.id),
-                username: escapeHtml(sharedLabel(query.from)),
+                id: String(msg.from.id),
+                username: escapeHtml(sharedLabel(msg.from)),
             });
         }
-        await edit(text);
+        await bot.sendMessage(msg.chat.id, text, {parse_mode: 'HTML'});
     };
-
-    bot.on('callback_query', query => {
-        void handleConsent(query).catch(error => {
-            console.error(`[portal-auth] Consent callback failed: ${describeError(error)}`);
-        });
-    });
 
     bot.onText(/^\/start(?:@\w+)?\s+(\S+)/u, (msg, match) => {
         void handle(msg, match?.[1]).catch(error => {
