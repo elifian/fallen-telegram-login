@@ -39,13 +39,8 @@ export async function GET(request: Request) {
   if (!account) {
     return NextResponse.json({ status: "pending" })
   }
-  // Echoes what the bot passed, so the person sees exactly what the platform received.
   const done = (redirect: string) =>
-    NextResponse.json({
-      status: "done",
-      redirect,
-      shared: { id: account.providerAccountId, username: account.username },
-    })
+    NextResponse.json({ status: "done", redirect })
 
   if (row.intent === "link") {
     if (!row.employeeId) {
